@@ -1,0 +1,57 @@
+# ─────────────────────────────────────────────
+# docker-compose.yml — Local Development Environment
+#
+# Docker Compose lets you define and run MULTIPLE containers
+# together with a single command: docker-compose up
+#
+# This file spins up:
+# 1. postgres  — the database
+# 2. redis     — for session caching and rate limiting (future)
+#
+# WHY USE THIS?
+# Instead of installing PostgreSQL directly on your machine,
+# Docker runs it in an isolated container. When you're done,
+# docker-compose down removes everything cleanly.
+# Every developer on the team gets identical environments.
+#
+# HOW TO USE:
+# Start:  docker-compose up -d    (-d = detached, runs in background)
+# Stop:   docker-compose down
+# Logs:   docker-compose logs -f postgres
+# ─────────────────────────────────────────────
+
+version: '3.8'
+
+services:
+  # ── PostgreSQL Database ──
+  postgres:
+    image: postgres:15-alpine        # Lightweight PostgreSQL 15
+    container_name: supportiq_db
+    restart: unless-stopped          # Auto-restart if it crashes
+    environment:
+      POSTGRES_USER: supportiq
+      POSTGRES_PASSWORD: supportiq_dev_password
+      POSTGRES_DB: supportiq
+    ports:
+      # host_port:container_port
+      # Your app connects to localhost:5432
+      - "5432:5432"
+    volumes:
+      # Persist database data across container restarts
+      # Without this, all data is lost when container stops
+      - postgres_data:/var/lib/postgresql/data
+
+  # ── Redis Cache ──
+  redis:
+    image: redis:7-alpine
+    container_name: supportiq_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+# Named volumes — Docker manages these on your filesystem
+volumes:
+  postgres_data:
+  redis_data:

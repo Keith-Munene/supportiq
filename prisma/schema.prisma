@@ -1,0 +1,154 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Plan {
+  id                String   @id @default(cuid())
+  name              String   @unique
+  stripePriceId     String?  @unique
+  price             Float
+  messagesPerMonth  Int
+  knowledgeDocs     Int
+  apiKeys           Int
+  features          String[]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  subscriptions Subscription[]
+  organisations Organisation[]
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String?
+  avatar    String?
+  role      String   @default("user")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ownedOrg    Organisation? @relation("OrgOwner")
+  memberships OrgMember[]
+}
+
+model Organisation {
+  id               String   @id @default(cuid())
+  name             String
+  slug             String   @unique
+  stripeCustomerId String?  @unique
+  planId           String
+  ownerId          String   @unique
+  widgetSettings   Json     @default("{}")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  plan          Plan          @relation(fields: [planId],  references: [id])
+  owner         User          @relation("OrgOwner", fields: [ownerId], references: [id])
+  members       OrgMember[]
+  subscription  Subscription?
+  conversations Conversation[]
+  knowledgeDocs KnowledgeDoc[]
+  apiKeys       ApiKey[]
+  usageLogs     UsageLog[]
+}
+
+model OrgMember {
+  id     String @id @default(cuid())
+  userId String
+  orgId  String
+  role   String @default("member")
+
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org  Organisation @relation(fields: [orgId],  references: [id], onDelete: Cascade)
+
+  @@unique([userId, orgId])
+}
+
+model Subscription {
+  id                   String   @id @default(cuid())
+  orgId                String   @unique
+  planId               String
+  stripeSubscriptionId String   @unique
+  status               String
+  currentPeriodEnd     DateTime
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  org  Organisation @relation(fields: [orgId],  references: [id], onDelete: Cascade)
+  plan Plan         @relation(fields: [planId], references: [id])
+}
+
+model ApiKey {
+  id        String    @id @default(cuid())
+  orgId     String
+  key       String    @unique
+  name      String
+  lastUsed  DateTime?
+  createdAt DateTime  @default(now())
+
+  org Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId])
+}
+
+model KnowledgeDoc {
+  id        String   @id @default(cuid())
+  orgId     String
+  title     String
+  content   String
+  category  String   @default("general")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  org Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId])
+}
+
+model Conversation {
+  id           String   @id @default(cuid())
+  orgId        String
+  sessionId    String
+  status       String   @default("open")
+  satisfaction Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  org      Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([orgId])
+  @@index([orgId, createdAt])
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  role           String
+  content        String
+  tokensUsed     Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+}
+
+model UsageLog {
+  id            String   @id @default(cuid())
+  orgId         String
+  date          DateTime
+  messagesCount Int      @default(0)
+  tokensUsed    Int      @default(0)
+
+  org Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, date])
+  @@index([orgId])
+}
